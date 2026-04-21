@@ -350,8 +350,12 @@ def watch_cmd(
 
 @app.command("evaluate")
 def evaluate_cmd(
-    window_s: int = typer.Option(600, "--window-s", help="Seconds a deploy must be old before scoring"),
-    interval_s: float = typer.Option(60.0, "--interval-s", help="Seconds between evaluation passes"),
+    window_s: int = typer.Option(
+        600, "--window-s", help="Seconds a deploy must be old before scoring"
+    ),
+    interval_s: float = typer.Option(
+        60.0, "--interval-s", help="Seconds between evaluation passes"
+    ),
     context: str | None = typer.Option(None, "--context"),
     kubeconfig: str | None = typer.Option(None, "--kubeconfig"),
     prom_url: str | None = typer.Option(None, "--prom-url"),
@@ -380,6 +384,50 @@ def evaluate_cmd(
         )
         try:
             await run_evaluator(ctx, window_s=window_s, interval_s=interval_s, shutdown=shutdown)
+            return 0
+        finally:
+            await ctx.k8s.close()
+            await ctx.sqlite.close()
+
+    raise typer.Exit(asyncio.run(_go()))
+
+
+@app.command("risk-brief")
+def risk_brief_cmd(
+    target: str = typer.Argument(..., help="namespace/kind/name"),
+    target_image: str = typer.Option(..., "--target-image", help="Proposed image ref."),
+    context: str | None = typer.Option(None, "--context"),
+    kubeconfig: str | None = typer.Option(None, "--kubeconfig"),
+    prom_url: str | None = typer.Option(None, "--prom-url"),
+    llm_provider: str | None = typer.Option(None, "--llm-provider"),
+    llm_base_url: str | None = typer.Option(None, "--llm-base-url"),
+    llm_api_key: str | None = typer.Option(None, "--llm-api-key"),
+    offline: bool = typer.Option(False, "--no-llm"),
+    db_path: str | None = typer.Option(None, "--db-path"),
+    fmt: str = typer.Option("json", "--format", "-f"),
+) -> None:
+    """Generate an AI-synthesised RiskBrief for a proposed image change."""
+    ns, kind, name = target.split("/")
+
+    async def _go() -> int:
+        ctx = await _build_ctx(
+            context=context,
+            kubeconfig=kubeconfig,
+            prom_url=prom_url,
+            llm_provider=llm_provider,
+            llm_base_url=llm_base_url,
+            llm_api_key=llm_api_key,
+            offline=offline,
+            db_path=db_path,
+        )
+        from deploy_intel.tools.generate_risk_brief import NEEDS as RB_NEEDS
+        from deploy_intel.tools.generate_risk_brief import generate_risk_brief
+
+        try:
+            result = await generate_risk_brief(
+                ctx.guard(needs=RB_NEEDS), ns, kind, name, target_image
+            )
+            sys.stdout.write(_render(result, fmt))
             return 0
         finally:
             await ctx.k8s.close()

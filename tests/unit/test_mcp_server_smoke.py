@@ -18,5 +18,6 @@ def test_server_exposes_expected_tools() -> None:
         "record_deploy",
         "get_deploy_history",
         "get_rollback_history",
+        "generate_risk_brief",
     }.issubset(names)
-    assert len(names) == 8
+    assert len(names) == 9

@@ -98,3 +98,11 @@ def test_watch_help_has_namespace_and_context_flags() -> None:
     collapsed = _plain(result.output)
     assert "--namespace" in collapsed or "namespace" in collapsed
     assert "--context" in collapsed or "context" in collapsed
+
+
+def test_risk_brief_help_has_target_image_flag() -> None:
+    result = runner.invoke(app, ["risk-brief", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "--target-image" in collapsed
+    assert "target" in collapsed

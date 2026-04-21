@@ -14,9 +14,12 @@ from deploy_intel.core.models import (
     DependencyEdge,
     DeployRecord,
     DeploySource,
+    RiskBrief,
     TimeSeries,
     WorkloadSnapshot,
 )
+from deploy_intel.tools.generate_risk_brief import NEEDS as GENERATE_RISK_BRIEF_NEEDS
+from deploy_intel.tools.generate_risk_brief import generate_risk_brief as _generate_risk_brief
 from deploy_intel.tools.get_deploy_history import NEEDS as GET_DEPLOY_HISTORY_NEEDS
 from deploy_intel.tools.get_deploy_history import get_deploy_history as _get_deploy_history
 from deploy_intel.tools.get_inbound_traffic import NEEDS as GET_INBOUND_NEEDS
@@ -236,6 +239,32 @@ def build_server() -> FastMCP:
         try:
             return await _get_rollback_history(
                 ctx.guard(needs=GET_ROLLBACK_HISTORY_NEEDS), namespace, kind, name, limit
+            )
+        finally:
+            await k8s.close()
+            await sqlite.close()
+
+    @server.tool(name="generate_risk_brief")
+    async def generate_risk_brief_tool(
+        namespace: str,
+        kind: str,
+        name: str,
+        target_image: str,
+    ) -> RiskBrief:
+        """Generate an AI-synthesised RiskBrief for a proposed image change."""
+        k8s = K8sAdapter(K8sConfig())
+        await k8s.connect()
+        sqlite = SQLiteAdapter(_default_db_path())
+        await sqlite.connect()
+        ctx = DeployContext(
+            k8s=k8s,
+            prom=PromAdapter(PromConfig()),
+            llm=LLMAdapter(LLMConfig.from_sources()),
+            sqlite=sqlite,
+        )
+        try:
+            return await _generate_risk_brief(
+                ctx.guard(needs=GENERATE_RISK_BRIEF_NEEDS), namespace, kind, name, target_image
             )
         finally:
             await k8s.close()
