@@ -3,6 +3,17 @@
 All notable changes to this project will be documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.0] — 2026-04-21
+
+### Added
+- Tool: `record_deploy(ns, kind, name, revision, image, *, actor, commit_sha, source)` — captures K8s pre-snapshot and persists a deploy record to SQLite with `status=in_progress`.
+- Tool: `get_deploy_history(ns, kind, name, limit)` — returns most-recent-first deploy records from SQLite.
+- Tool: `get_rollback_history(ns, kind, name, limit)` — returns rolled-back deploys from SQLite.
+- Models: `DeploySource`, `DeployStatus`, `DeployRecord`.
+- SQLite migration v2: adds `revision`, `commit_sha`, `actor`, `evaluation_notes`, `pre_snapshot_json`, `post_snapshot_json`, `prom_error_rate_before`, `prom_error_rate_after` columns.
+- CLI subcommands: `record-deploy`, `get-deploy-history`, `get-rollback-history`.
+- MCP tools: `record_deploy`, `get_deploy_history`, `get_rollback_history` (8 total).
+
 ## [0.2.0] — 2026-04-21
 
 ### Added
