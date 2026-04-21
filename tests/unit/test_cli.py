@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+import re
+
+import pytest
+from typer.testing import CliRunner
+
+from deploy_intel.cli import app
+
+runner = CliRunner()
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def _plain(s: str) -> str:
+    return re.sub(r"\s+", "", _ANSI.sub("", s)).lower()
+
+
+@pytest.fixture(autouse=True)
+def _wide_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setenv("TERM", "dumb")
+
+
+def test_help_mentions_expected_commands() -> None:
+    result = runner.invoke(app, ["--help"])
+    assert result.exit_code == 0
+    out = _plain(result.output)
+    for cmd in ("get-workload", "list-workloads-in-namespace", "serve-mcp"):
+        assert cmd.replace("-", "") in out or cmd in _plain(result.output)
+
+
+def test_get_workload_help_has_context_and_kubeconfig_flags() -> None:
+    result = runner.invoke(app, ["get-workload", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "--context" in collapsed
+    assert "--kubeconfig" in collapsed
+    assert "--format" in collapsed
+
+
+def test_list_workloads_help_has_namespace_arg() -> None:
+    result = runner.invoke(app, ["list-workloads-in-namespace", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "namespace" in collapsed
