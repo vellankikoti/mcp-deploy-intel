@@ -1,0 +1,22 @@
+image:
+  repository: ghcr.io/vellankikoti/mcp-deploy-intel
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+  imagePullSecrets: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+serviceAccount:
+  create: true
+  annotations: {}
+
+rbac:
+  create: true
+
+nameOverride: ""
+fullnameOverride: ""

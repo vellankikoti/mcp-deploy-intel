@@ -1,0 +1,71 @@
+name: "mcp-deploy-intel"
+description: "Run deploy-intel CLI against a Kubernetes cluster."
+branding:
+  icon: layers
+  color: blue
+inputs:
+  kubeconfig:
+    description: "Path to a kubeconfig file."
+    required: false
+    default: ""
+  context:
+    description: "Kube context to use."
+    required: false
+    default: ""
+  command:
+    description: "Subcommand to run: list-workloads-in-namespace | get-workload."
+    required: true
+  args:
+    description: "Space-separated arguments to the subcommand."
+    required: false
+    default: ""
+  format:
+    description: "Output format: json | md."
+    required: false
+    default: "json"
+  offline:
+    description: "Set true to skip LLM-using tools."
+    required: false
+    default: "true"
+  image:
+    description: "Override the action's container image."
+    required: false
+    default: "ghcr.io/vellankikoti/mcp-deploy-intel:v0.1.0"
+outputs:
+  report-path:
+    description: "Path to the produced report file."
+    value: ${{ steps.run.outputs.report-path }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        KUBECONFIG: ${{ inputs.kubeconfig }}
+        INPUT_CONTEXT: ${{ inputs.context }}
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_OFFLINE: ${{ inputs.offline }}
+        IMAGE: ${{ inputs.image }}
+      run: |
+        set -euo pipefail
+        report="${RUNNER_TEMP:-/tmp}/deploy-intel-report.${INPUT_FORMAT}"
+        docker_args=(run --rm --network=host -v "${PWD}:/workspace" -w /workspace)
+        if [[ -n "${KUBECONFIG:-}" ]]; then
+          docker_args+=(-v "${KUBECONFIG}:/root/.kube/config:ro" -e "KUBECONFIG=/root/.kube/config")
+        fi
+        if [[ "${INPUT_OFFLINE}" == "true" ]]; then
+          docker_args+=(-e "DEPLOY_INTEL_OFFLINE=1")
+        fi
+        set +e
+        # shellcheck disable=SC2206
+        cmd_args=(${INPUT_COMMAND} ${INPUT_ARGS} "--format=${INPUT_FORMAT}")
+        if [[ -n "${INPUT_CONTEXT}" ]]; then
+          cmd_args+=("--context=${INPUT_CONTEXT}")
+        fi
+        docker "${docker_args[@]}" "${IMAGE}" "${cmd_args[@]}" | tee "${report}"
+        code=${PIPESTATUS[0]}
+        set -e
+        echo "report-path=${report}" >> "${GITHUB_OUTPUT}"
+        exit "${code}"

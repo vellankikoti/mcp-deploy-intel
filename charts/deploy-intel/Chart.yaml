@@ -1,0 +1,13 @@
+apiVersion: v2
+name: deploy-intel
+description: Kubernetes deployment intelligence — watcher + evaluator + MCP server (installable via Helm).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/vellankikoti/mcp-deploy-intel
+sources:
+  - https://github.com/vellankikoti/mcp-deploy-intel
+maintainers:
+  - name: vellankikoti
+    email: vellankikoti@gmail.com
+kubeVersion: ">=1.26.0-0"

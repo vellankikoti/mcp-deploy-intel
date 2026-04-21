@@ -1,0 +1,8 @@
+Thanks for installing {{ .Chart.Name }} v{{ .Chart.AppVersion }}.
+
+This v0.1.0 chart provides only RBAC scaffolding. The watcher + evaluator Deployment lands in v0.4.0 (Plan 4).
+
+For now, use the CLI or MCP server:
+
+  uvx mcp-deploy-intel list-workloads-in-namespace default
+  uvx mcp-deploy-intel serve-mcp
