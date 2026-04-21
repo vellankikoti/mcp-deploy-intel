@@ -3,6 +3,15 @@
 All notable changes to this project will be documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.6.0] — 2026-04-20
+
+### Added
+- Tool: `generate_risk_brief(ns, kind, name, target_image)` — the 9th tool and final MVP piece. Fans out in parallel to `get_workload`, `get_metric_trend`, `get_inbound_traffic`, `get_deploy_history`, and `get_rollback_history`; assembles an evidence dict; calls the LLM via `instructor` for a structured `_BriefLLMOutput`; falls back deterministically (rule-based risk scoring) when the LLM is offline or errors.
+- Model: `RiskBrief` pydantic model — `ref`, `target_image`, `overall_risk` (low/medium/high/blocker/unknown), `reasons`, `dependency_risks`, `historical_signals`, `recommendations`, `evidence`.
+- CLI subcommand: `deploy-intel risk-brief <ns>/<kind>/<name> --target-image <img> [--prom-url] [--llm-provider] [--llm-base-url] [--llm-api-key] [--no-llm] [--db-path] [--format]`.
+- MCP tool: `generate_risk_brief` shim (9 tools registered total — MVP tool-set complete).
+- Unit tests (6): offline fallback → unknown risk; LLM success → parsed brief; LLM error → deterministic fallback; rollback history → high risk; degraded replicas → medium risk; NEEDS assertion.
+
 ## [0.5.0] — 2026-04-20
 
 ### Added

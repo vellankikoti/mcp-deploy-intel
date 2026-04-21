@@ -2,7 +2,7 @@
 
 Kubernetes deployment intelligence — typed query tools + AI-synthesised risk briefs. CLI + MCP server.
 
-**Status:** `v0.5.0` — 8 tools live + continuous watcher + outcome evaluator. Two K8s-only tools + three Prometheus tools + three SQLite deploy-history tools + K8s informer loop + async scoring loop (ROLLED_BACK / DEGRADED / SUCCESS / UNKNOWN). LLM risk-brief tools arrive in `v0.6.0`+; `v1.0.0` adds Helm Deployment mode + cluster matrix CI.
+**Status:** `v0.6.0` — 9 tools live — MVP complete. Two K8s-only tools + three Prometheus tools + three SQLite deploy-history tools + K8s informer loop + async scoring loop + AI-synthesised `generate_risk_brief` (LLM via instructor, deterministic offline fallback). `v1.0.0` adds Helm Deployment mode + cluster matrix CI.
 
 ## Install
 

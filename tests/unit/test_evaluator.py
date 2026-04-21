@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-import pytest
-
 from deploy_intel.core.models import DeployStatus
 from deploy_intel.evaluator import _score
 
@@ -44,7 +42,7 @@ def test_score_degraded_when_prom_error_rate_doubles() -> None:
         post_snap=snap,
         post_gone=False,
         prom_before=0.005,
-        prom_after=0.025,  # 5× before, > 0.01
+        prom_after=0.025,  # 5x before, > 0.01
     )
     assert status is DeployStatus.DEGRADED
     assert "error rate" in notes

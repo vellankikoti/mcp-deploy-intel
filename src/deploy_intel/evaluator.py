@@ -27,7 +27,7 @@ async def run_evaluator(
             n = await _evaluate_batch(ctx, window_s)
             if n:
                 _LOG.info("evaluated %d deploy(s)", n)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             _LOG.warning("evaluate_batch failed: %s", exc)
         try:
             async with asyncio.timeout(interval_s):
@@ -46,7 +46,7 @@ async def _evaluate_batch(ctx: DeployContext, window_s: int) -> int:
     for row in rows:
         try:
             await _evaluate_one(ctx, row, window_s)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             _LOG.warning("evaluate_one failed for id=%s: %s", row["id"], exc)
     return len(rows)
 
@@ -66,7 +66,7 @@ async def _evaluate_one(ctx: DeployContext, row: dict[str, Any], window_s: int) 
         post_gone = False
         try:
             post_snap = await get_workload(guarded, namespace, kind, name)
-        except Exception:  # noqa: BLE001
+        except Exception:
             post_gone = True
 
         # Prom before/after error rates (optional).
@@ -75,16 +75,18 @@ async def _evaluate_one(ctx: DeployContext, row: dict[str, Any], window_s: int) 
         if ctx.prom.available:
             try:
                 promql = (
-                    'sum(rate(http_requests_total{{namespace="{ns}",workload="{name}",status=~"5.."}}[5m])) '
-                    '/ sum(rate(http_requests_total{{namespace="{ns}",workload="{name}"}}[5m]))'
-                ).format(ns=namespace, name=name)
+                    f'sum(rate(http_requests_total{{namespace="{namespace}",workload="{name}",status=~"5.."}}[5m])) '
+                    f'/ sum(rate(http_requests_total{{namespace="{namespace}",workload="{name}"}}[5m]))'
+                )
                 before_data = await _instant_prom_query(
-                    ctx, promql, at=datetime.fromisoformat(row["recorded_at"]) - timedelta(minutes=5)
+                    ctx,
+                    promql,
+                    at=datetime.fromisoformat(row["recorded_at"]) - timedelta(minutes=5),
                 )
                 after_data = await _instant_prom_query(ctx, promql, at=datetime.now(UTC))
                 prom_before = _first_scalar(before_data)
                 prom_after = _first_scalar(after_data)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
         # Scoring
@@ -144,16 +146,20 @@ def _score(
     if post_gone or post_snap is None:
         return DeployStatus.ROLLED_BACK, "workload not found (deleted / rolled back)"
     if post_snap.generation < revision:
-        return DeployStatus.ROLLED_BACK, f"generation ({post_snap.generation}) < revision ({revision})"
+        return (
+            DeployStatus.ROLLED_BACK,
+            f"generation ({post_snap.generation}) < revision ({revision})",
+        )
     prom_degraded = (
-        prom_before is not None and prom_after is not None
-        and prom_after > 2 * prom_before and prom_after > 0.01
+        prom_before is not None
+        and prom_after is not None
+        and prom_after > 2 * prom_before
+        and prom_after > 0.01
     )
     if prom_degraded:
         return DeployStatus.DEGRADED, f"error rate {prom_before:.3f} → {prom_after:.3f}"
     replicas_degraded = (
-        post_snap.replicas_ready < post_snap.replicas_desired
-        and post_snap.replicas_desired > 0
+        post_snap.replicas_ready < post_snap.replicas_desired and post_snap.replicas_desired > 0
     )
     if replicas_degraded:
         return DeployStatus.DEGRADED, (
