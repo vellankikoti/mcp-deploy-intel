@@ -11,6 +11,7 @@ from deploy_intel.core.models import (
     WorkloadRef,
     WorkloadSnapshot,
 )
+from deploy_intel.core.tracing import tracer
 
 NEEDS = frozenset({Capability.K8S})
 
@@ -19,32 +20,39 @@ async def get_workload(
     ctx: GuardedContext, namespace: str, kind: str, name: str
 ) -> WorkloadSnapshot:
     assert kind in ("Deployment", "StatefulSet"), f"unsupported kind: {kind}"
-    ref = WorkloadRef(kind=kind, namespace=namespace, name=name)
+    with tracer().start_as_current_span("tool.get_workload") as span:
+        span.set_attribute("tool.name", "get_workload")
+        span.set_attribute("namespace", namespace)
+        span.set_attribute("kind", kind)
+        span.set_attribute("name", name)
 
-    wl = await ctx.k8s.read_workload(_target(ref))  # reuse prod-readiness's read_workload
-    meta = wl.metadata
-    spec = wl.spec
-    status = wl.status
+        ref = WorkloadRef(kind=kind, namespace=namespace, name=name)
 
-    first_container = spec.template.spec.containers[0]
-    resources = _render_resources(spec.template.spec.containers)
+        wl = await ctx.k8s.read_workload(_target(ref))  # reuse prod-readiness's read_workload
+        meta = wl.metadata
+        spec = wl.spec
+        status = wl.status
 
-    events = await _recent_events(ctx, meta.uid, namespace)
+        first_container = spec.template.spec.containers[0]
+        resources = _render_resources(spec.template.spec.containers)
 
-    return WorkloadSnapshot(
-        ref=ref,
-        uid=meta.uid,
-        generation=meta.generation or 0,
-        observed_generation=getattr(status, "observed_generation", 0) or 0,
-        replicas_desired=spec.replicas or 0,
-        replicas_ready=getattr(status, "ready_replicas", 0) or 0,
-        replicas_available=getattr(status, "available_replicas", 0) or 0,
-        image=first_container.image,
-        resources=resources,
-        labels=(meta.labels or {}),
-        annotations=(meta.annotations or {}),
-        recent_events=events,
-    )
+        events = await _recent_events(ctx, meta.uid, namespace)
+
+        span.set_attribute("status", "ok")
+        return WorkloadSnapshot(
+            ref=ref,
+            uid=meta.uid,
+            generation=meta.generation or 0,
+            observed_generation=getattr(status, "observed_generation", 0) or 0,
+            replicas_desired=spec.replicas or 0,
+            replicas_ready=getattr(status, "ready_replicas", 0) or 0,
+            replicas_available=getattr(status, "available_replicas", 0) or 0,
+            image=first_container.image,
+            resources=resources,
+            labels=(meta.labels or {}),
+            annotations=(meta.annotations or {}),
+            recent_events=events,
+        )
 
 
 def _target(ref: WorkloadRef) -> Target:
