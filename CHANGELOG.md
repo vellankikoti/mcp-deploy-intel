@@ -3,6 +3,15 @@
 All notable changes to this project will be documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.0] — 2026-04-20
+
+### Added
+- Watcher: `run_watcher(ctx, namespaces, shutdown)` — async informer loop that streams `Deployment` and `StatefulSet` events via `kubernetes_asyncio.Watch`, deduplicates by `(uid, generation)`, and inserts a `DeployRecord` row per new rollout with `source=watch`.
+- Backoff: exponential 1→60 s reconnect delay (`_BACKOFF_SEQ`); `asyncio.timeout()` pattern ensures shutdown is honoured during backoff sleep.
+- CLI subcommand `deploy-intel watch [--namespace NS] [--context CTX] [--kubeconfig PATH] [--db-path PATH]` — registers `SIGINT`/`SIGTERM` handlers and delegates to `run_watcher`.
+- Integration test `tests/integration/test_watcher_captures_rollout.py`: applies `pause-app` manifest to kind cluster and asserts a row appears in `deploys` within 30 s (skipped in unit CI gate via `@pytest.mark.integration`).
+- Unit tests (4): `test_new_generation_creates_deploy_record`, `test_duplicate_generation_deduped`, `test_shutdown_event_stops_loop`, `test_backoff_respects_shutdown`.
+
 ## [0.3.0] — 2026-04-21
 
 ### Added

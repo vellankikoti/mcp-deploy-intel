@@ -2,7 +2,7 @@
 
 Kubernetes deployment intelligence — typed query tools + AI-synthesised risk briefs. CLI + MCP server.
 
-**Status:** `v0.3.0` — 8 tools live. Two K8s-only tools + three Prometheus tools + three SQLite deploy-history tools. LLM tools arrive in `v0.4.0`+; `v1.0.0` adds Helm Deployment mode + cluster matrix CI.
+**Status:** `v0.4.0` — 8 tools live + continuous watcher. Two K8s-only tools + three Prometheus tools + three SQLite deploy-history tools + K8s informer loop. LLM risk-brief tools arrive in `v0.5.0`+; `v1.0.0` adds Helm Deployment mode + cluster matrix CI.
 
 ## Install
 
@@ -22,6 +22,10 @@ deploy-intel list-workloads-in-namespace default
 
 # Snapshot a single workload
 deploy-intel get-workload default/Deployment/my-api --format md
+
+# Watch cluster deployments — auto-record every new rollout to SQLite
+deploy-intel watch                               # all namespaces
+deploy-intel watch --namespace prod --namespace staging   # scoped
 ```
 
 ## MCP — Claude Desktop / Claude Code
