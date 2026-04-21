@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from deploy_intel.core.context import DeployContext
 from deploy_intel.core.models import Capability
-from deploy_intel.tools.get_metric_trend import NEEDS, _parse_window, get_metric_trend
+from deploy_intel.tools.get_metric_trend import NEEDS, get_metric_trend
 
 
 def _ctx_with_prom(query_range_return: dict) -> DeployContext:
@@ -33,7 +32,7 @@ async def test_get_metric_trend_happy_path_two_series() -> None:
     assert len(series.samples) == 3
     assert series.promql == "up"
     assert series.step_s == 15.0  # 3600/300=12, max(15, 12)=15
-    for dt, val in series.samples:
+    for dt, _val in series.samples:
         assert dt.tzinfo is not None
 
 
@@ -54,4 +53,4 @@ async def test_get_metric_trend_empty_result_returns_empty_samples() -> None:
 
 
 def test_needs_is_k8s_and_prom() -> None:
-    assert NEEDS == frozenset({Capability.K8S, Capability.PROM})
+    assert frozenset({Capability.K8S, Capability.PROM}) == NEEDS

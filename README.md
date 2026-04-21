@@ -2,7 +2,7 @@
 
 Kubernetes deployment intelligence — typed query tools + AI-synthesised risk briefs. CLI + MCP server.
 
-**Status:** `v0.1.0` — walking skeleton. Two K8s-only tools live. Prom/SQLite/LLM tools arrive across `v0.2.0`–`v0.6.0`; `v1.0.0` adds Helm Deployment mode + cluster matrix CI.
+**Status:** `v0.2.0` — 5 tools live. Two K8s-only tools + three Prometheus tools. SQLite/LLM tools arrive across `v0.3.0`–`v0.6.0`; `v1.0.0` adds Helm Deployment mode + cluster matrix CI.
 
 ## Install
 
@@ -37,7 +37,7 @@ deploy-intel get-workload default/Deployment/my-api --format md
 }
 ```
 
-Current tools exposed via MCP: `get_workload`, `list_workloads_in_namespace`. More tools land in `v0.2.0`+.
+Current tools exposed via MCP (5 total): `get_workload`, `list_workloads_in_namespace`, `get_metric_trend`, `get_inbound_traffic`, `get_outbound_traffic`. More tools land in `v0.3.0`+.
 
 ## Design & plans
 

@@ -3,6 +3,15 @@
 All notable changes to this project will be documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] — 2026-04-21
+
+### Added
+- Tool: `get_metric_trend(promql, window)` — range PromQL query with auto-step, returns TimeSeries.
+- Tool: `get_inbound_traffic(ns, kind, name)` — upstream callers inferred from Prom.
+- Tool: `get_outbound_traffic(ns, kind, name)` — downstream callees inferred from Prom.
+- Models: `TimeSeries`, `DependencyEdge`.
+- CLI + MCP surfaces for all 3 new tools.
+
 ## [0.1.0] — 2026-04-21 — walking skeleton
 
 ### Added
