@@ -11,7 +11,7 @@ from deploy_intel.adapters.llm import LLMAdapter, LLMConfig
 from deploy_intel.adapters.prom import PromAdapter, PromConfig
 from deploy_intel.adapters.sqlite import SQLiteAdapter
 from deploy_intel.core.context import DeployContext
-from deploy_intel.core.models import Capability, DeploySource, DeployStatus
+from deploy_intel.core.models import DeploySource, DeployStatus
 from deploy_intel.evaluator import run_evaluator
 from deploy_intel.tools.record_deploy import NEEDS as RECORD_DEPLOY_NEEDS
 from deploy_intel.tools.record_deploy import record_deploy
@@ -45,10 +45,9 @@ async def test_evaluator_scores_success(kind_cluster: KindCluster, tmp_path: Pat
     while time.time() - start < 30:
         r = await k8s._apps.list_namespaced_deployment(namespace="golden-gw-simple")  # type: ignore[union-attr]
         for deploy in r.items:
-            if deploy.metadata.name == "pause-app":
-                if (deploy.status.ready_replicas or 0) >= 1:
-                    ready = True
-                    break
+            if deploy.metadata.name == "pause-app" and (deploy.status.ready_replicas or 0) >= 1:
+                ready = True
+                break
         if ready:
             break
         await asyncio.sleep(2)
@@ -92,9 +91,7 @@ async def test_evaluator_scores_success(kind_cluster: KindCluster, tmp_path: Pat
     sqlite2 = SQLiteAdapter(db_path)
     await sqlite2.connect()
     try:
-        rows = await sqlite2.fetchall(
-            "SELECT * FROM deploys WHERE id = ?", (deploy_record.id,)
-        )
+        rows = await sqlite2.fetchall("SELECT * FROM deploys WHERE id = ?", (deploy_record.id,))
         assert rows, "deploy row not found"
         row = rows[0]
         assert row["evaluated_at"] is not None, "evaluated_at should be set"

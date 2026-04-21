@@ -3,6 +3,17 @@
 All notable changes to this project will be documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.0] — 2026-04-21 — production-ready
+
+### Added
+- Helm chart: Deployment with watcher + evaluator containers sharing a PVC-mounted SQLite database; minimal cluster-scoped read-only RBAC; non-root containers.
+- Cluster matrix CI: workflow_dispatch + weekly Pulumi-spun EKS/GKE/AKS validation.
+- Workshop doc: 4-module hands-on path.
+- Production/Stable classifier in pyproject.
+
+### Notes
+- Chart `appVersion` now `1.0.0`; chart `version` stays at `0.1.0` (first stable chart).
+
 ## [0.6.0] — 2026-04-20
 
 ### Added

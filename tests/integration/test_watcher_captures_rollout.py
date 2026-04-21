@@ -38,7 +38,9 @@ async def test_watcher_captures_deploy(kind_cluster: KindCluster, tmp_path: Path
         # Wait up to 30s for a row
         start = time.time()
         while time.time() - start < 30:
-            rows = await sqlite.fetchall("SELECT * FROM deploys WHERE namespace = 'golden-gw-simple'")
+            rows = await sqlite.fetchall(
+                "SELECT * FROM deploys WHERE namespace = 'golden-gw-simple'"
+            )
             if rows:
                 assert rows[0]["name"] == "pause-app"
                 return

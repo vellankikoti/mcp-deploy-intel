@@ -117,7 +117,7 @@ async def _evaluate_one(ctx: DeployContext, row: dict[str, Any], window_s: int) 
         span.set_attribute("outcome", status.value)
 
 
-async def _instant_prom_query(ctx: DeployContext, promql: str, *, at: datetime) -> dict:
+async def _instant_prom_query(ctx: DeployContext, promql: str, *, at: datetime) -> dict[str, Any]:
     # `PromAdapter.query` returns instant-vector result at "now". For an at-time query we'd need
     # query_range with a short window around `at`, but for v1 we just use instant query() and
     # accept that the "before" data is "now" (limitation — the improvement is to store pre_prom
@@ -125,7 +125,7 @@ async def _instant_prom_query(ctx: DeployContext, promql: str, *, at: datetime) 
     return await ctx.prom.query(promql)
 
 
-def _first_scalar(data: dict) -> float | None:
+def _first_scalar(data: dict[str, Any]) -> float | None:
     result = data.get("result") or []
     if not result:
         return None

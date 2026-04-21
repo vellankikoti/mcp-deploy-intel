@@ -29,7 +29,7 @@ class _BriefLLMOutput(BaseModel):
     recommendations: list[str] = Field(description="Concrete actions to reduce risk.")
 
 
-async def _safe(fn, *args, **kwargs):
+async def _safe(fn: Any, *args: Any, **kwargs: Any) -> Any:
     try:
         return await fn(*args, **kwargs)
     except Exception as exc:
@@ -92,9 +92,8 @@ async def generate_risk_brief(
 
         # Fan out. We pass a context that allows each tool its needs. Since the OUTER
         # guard here already has all four capabilities, sub-tools can use the full context.
-        k8s_guard = ctx.guard(needs=frozenset({Capability.K8S}))  # noqa: F841
         # Pragmatic v1: call the inner tool functions with `ctx` directly (it's already broad).
-        inner_ctx = ctx  # type: ignore[assignment]
+        inner_ctx = ctx
 
         trend_promql = (
             f'sum(rate(http_requests_total{{namespace="{namespace}",workload="{name}"}}[5m]))'
@@ -140,7 +139,7 @@ async def generate_risk_brief(
         )
 
 
-def _to_jsonable(obj) -> Any:
+def _to_jsonable(obj: Any) -> Any:
     if isinstance(obj, dict):
         return obj
     # pydantic model:

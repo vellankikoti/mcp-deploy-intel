@@ -1,6 +1,6 @@
 [project]
 name = "mcp-deploy-intel"
-version = "0.6.0"
+version = "1.0.0"
 description = "Kubernetes deployment intelligence — typed query tools + AI-synthesised risk briefs. CLI + MCP server."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -8,7 +8,7 @@ license = { text = "Apache-2.0" }
 authors = [{ name = "vellankikoti", email = "vellankikoti@gmail.com" }]
 keywords = ["kubernetes", "mcp", "sre", "deploy", "risk-assessment"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python :: 3.11",
   "Topic :: System :: Systems Administration",
