@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "deploy-intel.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "deploy-intel.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }         # single writer on the SQLite PVC
+  selector:
+    matchLabels: {{- include "deploy-intel.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "deploy-intel.selectorLabels" . | nindent 8 }}
+      annotations: {{- toYaml .Values.podAnnotations | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "deploy-intel.serviceAccountName" . }}
+      {{- with .Values.image.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "deploy-intel.fullname" . }}-data
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      containers:
+        - name: watcher
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - watch
+            - --db-path={{ .Values.persistence.mountPath }}/history.db
+            {{- range .Values.watcher.namespaces }}
+            - --namespace={{ . }}
+            {{- end }}
+          {{- include "deploy-intel.containerSecurity" . | nindent 10 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.persistence.mountPath }}
+        - name: evaluator
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - evaluate
+            - --db-path={{ .Values.persistence.mountPath }}/history.db
+            - --window-s={{ .Values.evaluator.windowSeconds }}
+            - --interval-s={{ .Values.evaluator.intervalSeconds }}
+            {{- if .Values.evaluator.promUrl }}
+            - --prom-url={{ .Values.evaluator.promUrl }}
+            {{- end }}
+            {{- if .Values.llm.offline }}
+            - --no-llm
+            {{- else if .Values.llm.provider }}
+            - --llm-provider={{ .Values.llm.provider }}
+            {{- end }}
+          env:
+            {{- if and (not .Values.llm.offline) .Values.llm.secretName }}
+            - name: DEPLOY_INTEL_LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.llm.secretName }}
+                  key: {{ .Values.llm.secretKey }}
+            {{- end }}
+          {{- include "deploy-intel.containerSecurity" . | nindent 10 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.persistence.mountPath }}

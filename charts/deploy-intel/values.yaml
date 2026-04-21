@@ -1,22 +1,40 @@
 image:
   repository: ghcr.io/vellankikoti/mcp-deploy-intel
-  tag: "0.1.0"
+  tag: "v1.0.0"
   pullPolicy: IfNotPresent
   imagePullSecrets: []
 
+persistence:
+  enabled: true
+  storageClass: ""            # default
+  size: 1Gi
+  accessMode: ReadWriteOnce
+  mountPath: /var/lib/deploy-intel
+
+watcher:
+  namespaces: []              # empty = all
+evaluator:
+  windowSeconds: 600
+  intervalSeconds: 60
+  promUrl: ""
+
+llm:
+  provider: ""                # e.g. anthropic/claude-sonnet-4-6
+  baseUrl: ""
+  secretName: ""
+  secretKey: "api-key"
+  offline: true
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9090"
+
 resources:
-  requests:
-    cpu: 100m
-    memory: 128Mi
-  limits:
-    memory: 256Mi
+  requests: { cpu: 100m, memory: 128Mi }
+  limits:   { memory: 256Mi }
 
-serviceAccount:
-  create: true
-  annotations: {}
-
-rbac:
-  create: true
+serviceAccount: { create: true, annotations: {} }
+rbac:           { create: true }
 
 nameOverride: ""
 fullnameOverride: ""

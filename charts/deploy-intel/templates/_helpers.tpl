@@ -26,3 +26,13 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 default
 {{- end -}}
 {{- end -}}
+
+{{- define "deploy-intel.containerSecurity" -}}
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+{{- end -}}
