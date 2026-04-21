@@ -14,6 +14,19 @@ class Capability(StrEnum):
     LLM = "llm"
 
 
+class DeploySource(StrEnum):
+    MANUAL = "manual"
+    WATCH = "watch"
+
+
+class DeployStatus(StrEnum):
+    IN_PROGRESS = "in_progress"
+    SUCCESS = "success"
+    DEGRADED = "degraded"
+    ROLLED_BACK = "rolled_back"
+    UNKNOWN = "unknown"
+
+
 class WorkloadRef(BaseModel):
     model_config = ConfigDict(frozen=True)
     kind: Literal["Deployment", "StatefulSet"]
@@ -68,3 +81,22 @@ class DependencyEdge(BaseModel):
     protocol: Literal["http", "grpc", "tcp", "unknown"] = "unknown"
     p95_latency_ms: float | None = None
     rps: float | None = None
+
+
+class DeployRecord(BaseModel):
+    id: int
+    recorded_at: datetime
+    source: DeploySource
+    ref: WorkloadRef
+    uid: str
+    revision: int
+    image: str
+    commit_sha: str | None = None
+    actor: str | None = None
+    status: DeployStatus
+    evaluated_at: datetime | None = None
+    evaluation_notes: str | None = None
+    pre_snapshot_json: dict[str, Any] | None = None
+    post_snapshot_json: dict[str, Any] | None = None
+    prom_error_rate_before: float | None = None
+    prom_error_rate_after: float | None = None

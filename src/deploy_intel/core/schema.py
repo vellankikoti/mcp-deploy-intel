@@ -34,4 +34,16 @@ MIGRATIONS: list[str] = [
     );
     INSERT INTO schema_version (version) VALUES (1);
     """,
+    # v2: extend deploys with deploy-history columns
+    """
+    ALTER TABLE deploys ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE deploys ADD COLUMN commit_sha TEXT;
+    ALTER TABLE deploys ADD COLUMN actor TEXT;
+    ALTER TABLE deploys ADD COLUMN evaluation_notes TEXT;
+    ALTER TABLE deploys ADD COLUMN pre_snapshot_json TEXT;
+    ALTER TABLE deploys ADD COLUMN post_snapshot_json TEXT;
+    ALTER TABLE deploys ADD COLUMN prom_error_rate_before REAL;
+    ALTER TABLE deploys ADD COLUMN prom_error_rate_after REAL;
+    INSERT INTO schema_version (version) VALUES (2);
+    """,
 ]

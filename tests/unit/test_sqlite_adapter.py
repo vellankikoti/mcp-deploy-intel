@@ -36,7 +36,7 @@ async def test_connect_is_idempotent(tmp_path) -> None:  # type: ignore[no-untyp
     try:
         result = await adapter2.fetchone("SELECT MAX(version) AS v FROM schema_version")
         assert result is not None
-        assert result["v"] == 1
+        assert result["v"] == 2
     finally:
         await adapter2.close()
 
