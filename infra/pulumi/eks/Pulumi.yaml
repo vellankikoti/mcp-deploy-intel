@@ -1,0 +1,5 @@
+name: mcp-deploy-intel-eks
+runtime: nodejs
+description: Ephemeral EKS cluster for mcp-deploy-intel cluster matrix.
+config:
+  aws:region: us-east-1

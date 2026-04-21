@@ -1,0 +1,5 @@
+name: mcp-deploy-intel-aks
+runtime: nodejs
+description: Ephemeral AKS cluster for mcp-deploy-intel cluster matrix.
+config:
+  azure-native:location: eastus

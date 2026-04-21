@@ -1,0 +1,5 @@
+name: mcp-deploy-intel-gke
+runtime: nodejs
+description: Ephemeral GKE cluster for mcp-deploy-intel cluster matrix.
+config:
+  gcp:region: us-central1
