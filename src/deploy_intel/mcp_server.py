@@ -10,13 +10,25 @@ from deploy_intel.adapters.llm import LLMAdapter, LLMConfig
 from deploy_intel.adapters.prom import PromAdapter, PromConfig
 from deploy_intel.adapters.sqlite import SQLiteAdapter
 from deploy_intel.core.context import DeployContext
-from deploy_intel.core.models import DependencyEdge, TimeSeries, WorkloadSnapshot
+from deploy_intel.core.models import (
+    DependencyEdge,
+    DeployRecord,
+    DeploySource,
+    TimeSeries,
+    WorkloadSnapshot,
+)
+from deploy_intel.tools.get_deploy_history import NEEDS as GET_DEPLOY_HISTORY_NEEDS
+from deploy_intel.tools.get_deploy_history import get_deploy_history as _get_deploy_history
 from deploy_intel.tools.get_inbound_traffic import NEEDS as GET_INBOUND_NEEDS
 from deploy_intel.tools.get_inbound_traffic import get_inbound_traffic as _get_inbound_traffic
 from deploy_intel.tools.get_metric_trend import NEEDS as GET_TREND_NEEDS
 from deploy_intel.tools.get_metric_trend import get_metric_trend as _get_metric_trend
 from deploy_intel.tools.get_outbound_traffic import NEEDS as GET_OUTBOUND_NEEDS
 from deploy_intel.tools.get_outbound_traffic import get_outbound_traffic as _get_outbound_traffic
+from deploy_intel.tools.get_rollback_history import NEEDS as GET_ROLLBACK_HISTORY_NEEDS
+from deploy_intel.tools.get_rollback_history import (
+    get_rollback_history as _get_rollback_history,
+)
 from deploy_intel.tools.get_workload import NEEDS as GET_WORKLOAD_NEEDS
 from deploy_intel.tools.get_workload import get_workload as _get_workload
 from deploy_intel.tools.list_workloads_in_namespace import (
@@ -28,6 +40,8 @@ from deploy_intel.tools.list_workloads_in_namespace import (
 from deploy_intel.tools.list_workloads_in_namespace import (
     list_workloads_in_namespace as _list_workloads_in_namespace,
 )
+from deploy_intel.tools.record_deploy import NEEDS as RECORD_DEPLOY_NEEDS
+from deploy_intel.tools.record_deploy import record_deploy as _record_deploy
 
 
 def _default_db_path() -> str:
@@ -138,6 +152,90 @@ def build_server() -> FastMCP:
         try:
             return await _get_outbound_traffic(
                 ctx.guard(needs=GET_OUTBOUND_NEEDS), namespace, kind, name
+            )
+        finally:
+            await k8s.close()
+            await sqlite.close()
+
+    @server.tool(name="record_deploy")
+    async def record_deploy_tool(
+        namespace: str,
+        kind: str,
+        name: str,
+        revision: int,
+        image: str,
+        actor: str | None = None,
+        commit_sha: str | None = None,
+        source: str = "manual",
+    ) -> DeployRecord:
+        """Record a deploy event with K8s pre-snapshot into SQLite."""
+        k8s = K8sAdapter(K8sConfig())
+        await k8s.connect()
+        sqlite = SQLiteAdapter(_default_db_path())
+        await sqlite.connect()
+        ctx = DeployContext(
+            k8s=k8s,
+            prom=PromAdapter(PromConfig()),
+            llm=LLMAdapter(LLMConfig.from_sources()),
+            sqlite=sqlite,
+        )
+        try:
+            return await _record_deploy(
+                ctx.guard(needs=RECORD_DEPLOY_NEEDS),
+                namespace,
+                kind,
+                name,
+                revision,
+                image,
+                actor=actor,
+                commit_sha=commit_sha,
+                source=DeploySource(source),
+            )
+        finally:
+            await k8s.close()
+            await sqlite.close()
+
+    @server.tool(name="get_deploy_history")
+    async def get_deploy_history_tool(
+        namespace: str, kind: str, name: str, limit: int = 10
+    ) -> list[DeployRecord]:
+        """Fetch recent deploy records from SQLite, most-recent-first."""
+        sqlite = SQLiteAdapter(_default_db_path())
+        await sqlite.connect()
+        k8s = K8sAdapter(K8sConfig())
+        await k8s.connect()
+        ctx = DeployContext(
+            k8s=k8s,
+            prom=PromAdapter(PromConfig()),
+            llm=LLMAdapter(LLMConfig.from_sources()),
+            sqlite=sqlite,
+        )
+        try:
+            return await _get_deploy_history(
+                ctx.guard(needs=GET_DEPLOY_HISTORY_NEEDS), namespace, kind, name, limit
+            )
+        finally:
+            await k8s.close()
+            await sqlite.close()
+
+    @server.tool(name="get_rollback_history")
+    async def get_rollback_history_tool(
+        namespace: str, kind: str, name: str, limit: int = 10
+    ) -> list[DeployRecord]:
+        """Fetch rollback records (status=rolled_back) from SQLite, most-recent-first."""
+        sqlite = SQLiteAdapter(_default_db_path())
+        await sqlite.connect()
+        k8s = K8sAdapter(K8sConfig())
+        await k8s.connect()
+        ctx = DeployContext(
+            k8s=k8s,
+            prom=PromAdapter(PromConfig()),
+            llm=LLMAdapter(LLMConfig.from_sources()),
+            sqlite=sqlite,
+        )
+        try:
+            return await _get_rollback_history(
+                ctx.guard(needs=GET_ROLLBACK_HISTORY_NEEDS), namespace, kind, name, limit
             )
         finally:
             await k8s.close()

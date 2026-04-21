@@ -66,3 +66,27 @@ def test_get_outbound_traffic_help_has_target_arg() -> None:
     assert result.exit_code == 0
     collapsed = _plain(result.output)
     assert "target" in collapsed
+
+
+def test_record_deploy_help_has_revision_and_image() -> None:
+    result = runner.invoke(app, ["record-deploy", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "--revision" in collapsed
+    assert "--image" in collapsed
+
+
+def test_get_deploy_history_help_has_limit_option() -> None:
+    result = runner.invoke(app, ["get-deploy-history", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "--limit" in collapsed
+    assert "target" in collapsed
+
+
+def test_get_rollback_history_help_has_limit_option() -> None:
+    result = runner.invoke(app, ["get-rollback-history", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "--limit" in collapsed
+    assert "target" in collapsed

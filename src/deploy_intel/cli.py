@@ -12,14 +12,21 @@ from deploy_intel.adapters.llm import LLMAdapter, LLMConfig
 from deploy_intel.adapters.prom import PromAdapter, PromConfig
 from deploy_intel.adapters.sqlite import SQLiteAdapter
 from deploy_intel.core.context import DeployContext
+from deploy_intel.core.models import DeploySource
 from deploy_intel.reports.json import render_json
 from deploy_intel.reports.markdown import render_markdown
+from deploy_intel.tools.get_deploy_history import NEEDS as GET_DEPLOY_HISTORY_NEEDS
+from deploy_intel.tools.get_deploy_history import get_deploy_history as _get_deploy_history
 from deploy_intel.tools.get_inbound_traffic import NEEDS as GET_INBOUND_NEEDS
 from deploy_intel.tools.get_inbound_traffic import get_inbound_traffic as _get_inbound_traffic
 from deploy_intel.tools.get_metric_trend import NEEDS as GET_TREND_NEEDS
 from deploy_intel.tools.get_metric_trend import get_metric_trend as _get_metric_trend
 from deploy_intel.tools.get_outbound_traffic import NEEDS as GET_OUTBOUND_NEEDS
 from deploy_intel.tools.get_outbound_traffic import get_outbound_traffic as _get_outbound_traffic
+from deploy_intel.tools.get_rollback_history import NEEDS as GET_ROLLBACK_HISTORY_NEEDS
+from deploy_intel.tools.get_rollback_history import (
+    get_rollback_history as _get_rollback_history,
+)
 from deploy_intel.tools.get_workload import NEEDS as GET_WORKLOAD_NEEDS
 from deploy_intel.tools.get_workload import get_workload as _get_workload
 from deploy_intel.tools.list_workloads_in_namespace import (
@@ -28,6 +35,8 @@ from deploy_intel.tools.list_workloads_in_namespace import (
 from deploy_intel.tools.list_workloads_in_namespace import (
     list_workloads_in_namespace as _list_workloads_in_namespace,
 )
+from deploy_intel.tools.record_deploy import NEEDS as RECORD_DEPLOY_NEEDS
+from deploy_intel.tools.record_deploy import record_deploy as _record_deploy
 
 app = typer.Typer(
     add_completion=False,
@@ -201,6 +210,103 @@ def get_outbound_traffic_cmd(
             )
             for edge in result:
                 sys.stdout.write(_render(edge, fmt) + "\n")
+            return 0
+        finally:
+            await ctx.k8s.close()
+            await ctx.sqlite.close()
+
+    raise typer.Exit(asyncio.run(_go()))
+
+
+@app.command("record-deploy")
+def record_deploy_cmd(
+    target: str = typer.Argument(..., help="namespace/kind/name"),
+    revision: int = typer.Option(..., "--revision", "-r", help="Deploy revision number"),
+    image: str = typer.Option(..., "--image", "-i", help="Container image (with tag)"),
+    actor: str | None = typer.Option(None, "--actor", help="Who triggered this deploy"),
+    commit_sha: str | None = typer.Option(None, "--commit-sha", help="Git commit SHA"),
+    fmt: str = typer.Option("json", "--format", "-f"),
+) -> None:
+    """Record a deploy event — captures K8s pre-snapshot into SQLite."""
+    try:
+        ns, kind, name = target.split("/")
+    except ValueError as exc:
+        typer.echo(f"error: target must be namespace/kind/name ({exc})", err=True)
+        raise typer.Exit(3) from exc
+
+    async def _go() -> int:
+        ctx = await _build_ctx()
+        try:
+            result = await _record_deploy(
+                ctx.guard(needs=RECORD_DEPLOY_NEEDS),
+                ns,
+                kind,
+                name,
+                revision,
+                image,
+                actor=actor,
+                commit_sha=commit_sha,
+                source=DeploySource.MANUAL,
+            )
+            sys.stdout.write(_render(result, fmt))
+            return 0
+        finally:
+            await ctx.k8s.close()
+            await ctx.sqlite.close()
+
+    raise typer.Exit(asyncio.run(_go()))
+
+
+@app.command("get-deploy-history")
+def get_deploy_history_cmd(
+    target: str = typer.Argument(..., help="namespace/kind/name"),
+    limit: int = typer.Option(10, "--limit", "-n", help="Maximum rows to return"),
+    fmt: str = typer.Option("json", "--format", "-f"),
+) -> None:
+    """Fetch recent deploy records from SQLite, most-recent-first."""
+    try:
+        ns, kind, name = target.split("/")
+    except ValueError as exc:
+        typer.echo(f"error: target must be namespace/kind/name ({exc})", err=True)
+        raise typer.Exit(3) from exc
+
+    async def _go() -> int:
+        ctx = await _build_ctx()
+        try:
+            results = await _get_deploy_history(
+                ctx.guard(needs=GET_DEPLOY_HISTORY_NEEDS), ns, kind, name, limit
+            )
+            for rec in results:
+                sys.stdout.write(_render(rec, fmt) + "\n")
+            return 0
+        finally:
+            await ctx.k8s.close()
+            await ctx.sqlite.close()
+
+    raise typer.Exit(asyncio.run(_go()))
+
+
+@app.command("get-rollback-history")
+def get_rollback_history_cmd(
+    target: str = typer.Argument(..., help="namespace/kind/name"),
+    limit: int = typer.Option(10, "--limit", "-n", help="Maximum rows to return"),
+    fmt: str = typer.Option("json", "--format", "-f"),
+) -> None:
+    """Fetch rollback records (status=rolled_back) from SQLite, most-recent-first."""
+    try:
+        ns, kind, name = target.split("/")
+    except ValueError as exc:
+        typer.echo(f"error: target must be namespace/kind/name ({exc})", err=True)
+        raise typer.Exit(3) from exc
+
+    async def _go() -> int:
+        ctx = await _build_ctx()
+        try:
+            results = await _get_rollback_history(
+                ctx.guard(needs=GET_ROLLBACK_HISTORY_NEEDS), ns, kind, name, limit
+            )
+            for rec in results:
+                sys.stdout.write(_render(rec, fmt) + "\n")
             return 0
         finally:
             await ctx.k8s.close()

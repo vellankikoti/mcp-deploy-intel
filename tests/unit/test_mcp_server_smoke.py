@@ -15,4 +15,8 @@ def test_server_exposes_expected_tools() -> None:
         "get_metric_trend",
         "get_inbound_traffic",
         "get_outbound_traffic",
+        "record_deploy",
+        "get_deploy_history",
+        "get_rollback_history",
     }.issubset(names)
+    assert len(names) == 8
