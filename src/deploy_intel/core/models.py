@@ -50,3 +50,21 @@ class Target(BaseModel):
     namespace: str
     name: str
     uid: str
+
+
+class TimeSeries(BaseModel):
+    promql: str
+    start: datetime
+    end: datetime
+    step_s: float
+    samples: list[tuple[datetime, float]]
+
+
+class DependencyEdge(BaseModel):
+    direction: Literal["inbound", "outbound"]
+    local_ref: WorkloadRef
+    remote_namespace: str | None = None
+    remote_name: str | None = None
+    protocol: Literal["http", "grpc", "tcp", "unknown"] = "unknown"
+    p95_latency_ms: float | None = None
+    rps: float | None = None
