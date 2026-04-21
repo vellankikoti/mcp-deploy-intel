@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Capability(StrEnum):
@@ -100,3 +100,14 @@ class DeployRecord(BaseModel):
     post_snapshot_json: dict[str, Any] | None = None
     prom_error_rate_before: float | None = None
     prom_error_rate_after: float | None = None
+
+
+class RiskBrief(BaseModel):
+    ref: WorkloadRef
+    target_image: str
+    overall_risk: Literal["low", "medium", "high", "blocker", "unknown"]
+    reasons: list[str] = Field(default_factory=list)
+    dependency_risks: list[str] = Field(default_factory=list)
+    historical_signals: list[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+    evidence: dict[str, Any] = Field(default_factory=dict)
