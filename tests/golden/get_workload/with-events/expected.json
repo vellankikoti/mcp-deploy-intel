@@ -1,0 +1,27 @@
+{
+  "ref": {"kind": "Deployment", "namespace": "golden-gw-events", "name": "pause-two"},
+  "uid": "<uid>",
+  "generation": 1,
+  "observed_generation": 1,
+  "replicas_desired": 1,
+  "replicas_ready": 1,
+  "replicas_available": 1,
+  "image": "registry.k8s.io/pause:3.9",
+  "resources": {
+    "main": {
+      "requests": {"cpu": "5m", "memory": "8Mi"},
+      "limits": {"memory": "16Mi"}
+    }
+  },
+  "labels": {"app": "pause-two"},
+  "annotations": {"deployment.kubernetes.io/revision": "1"},
+  "recent_events": [
+    {
+      "type": "Normal",
+      "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set pause-two-<hash> from 0 to 1",
+      "count": 1,
+      "last_seen": "<ts>"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "ref": {"kind": "Deployment", "namespace": "golden-gw-simple", "name": "pause-app"},
+  "uid": "<uid>",
+  "generation": 1,
+  "observed_generation": 1,
+  "replicas_desired": 2,
+  "replicas_ready": 2,
+  "replicas_available": 2,
+  "image": "registry.k8s.io/pause:3.9",
+  "resources": {
+    "pause": {
+      "requests": {"cpu": "10m", "memory": "16Mi"},
+      "limits": {"memory": "32Mi"}
+    }
+  },
+  "labels": {"app": "pause"},
+  "annotations": {"note": "golden", "deployment.kubernetes.io/revision": "1"},
+  "recent_events": [
+    {
+      "type": "Normal",
+      "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set pause-app-<hash> from 0 to 2",
+      "count": 1,
+      "last_seen": "<ts>"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "namespace": "golden-lw-two",
+  "rows": [
+    {"ref": {"kind": "Deployment",  "namespace": "golden-lw-two", "name": "d1"}, "replicas_desired": 1, "replicas_ready": 1, "generation": 1},
+    {"ref": {"kind": "StatefulSet", "namespace": "golden-lw-two", "name": "s1"}, "replicas_desired": 2, "replicas_ready": 2, "generation": 1}
+  ]
+}
