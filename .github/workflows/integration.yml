@@ -1,0 +1,26 @@
+name: integration
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * *"
+permissions:
+  contents: read
+jobs:
+  golden-and-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - run: uv python install 3.11
+      - run: uv venv
+      - run: uv pip install -e ".[dev]"
+      - name: Run golden per-tool
+        run: |
+          for tool in get_workload list_workloads_in_namespace; do
+            echo "=== $tool ==="
+            uv run pytest -m golden -k "$tool" --tb=short || exit 1
+          done
+      - run: uv run pytest -m integration -v
+      - run: uv run pytest -m mcp_contract -v
