@@ -348,6 +348,46 @@ def watch_cmd(
     raise typer.Exit(asyncio.run(_go()))
 
 
+@app.command("evaluate")
+def evaluate_cmd(
+    window_s: int = typer.Option(600, "--window-s", help="Seconds a deploy must be old before scoring"),
+    interval_s: float = typer.Option(60.0, "--interval-s", help="Seconds between evaluation passes"),
+    context: str | None = typer.Option(None, "--context"),
+    kubeconfig: str | None = typer.Option(None, "--kubeconfig"),
+    prom_url: str | None = typer.Option(None, "--prom-url"),
+    db_path: str | None = typer.Option(None, "--db-path"),
+) -> None:
+    """Score pending deploys: ROLLED_BACK / DEGRADED / SUCCESS / UNKNOWN."""
+    import signal
+
+    from deploy_intel.evaluator import run_evaluator
+
+    async def _go() -> int:
+        ctx = await _build_ctx(
+            context=context,
+            kubeconfig=kubeconfig,
+            prom_url=prom_url,
+            db_path=db_path,
+        )
+        shutdown = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            with contextlib.suppress(NotImplementedError):
+                loop.add_signal_handler(sig, shutdown.set)
+        typer.echo(
+            f"evaluate started, PID={__import__('os').getpid()}, "
+            f"window_s={window_s}, interval_s={interval_s}"
+        )
+        try:
+            await run_evaluator(ctx, window_s=window_s, interval_s=interval_s, shutdown=shutdown)
+            return 0
+        finally:
+            await ctx.k8s.close()
+            await ctx.sqlite.close()
+
+    raise typer.Exit(asyncio.run(_go()))
+
+
 @app.command("serve-mcp")
 def serve_mcp() -> None:
     """Run the MCP stdio server."""
