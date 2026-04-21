@@ -9,4 +9,10 @@ def test_server_exposes_expected_tools() -> None:
     server = build_server()
     tools = asyncio.run(server.list_tools())
     names = {t.name for t in tools}
-    assert {"get_workload", "list_workloads_in_namespace"}.issubset(names)
+    assert {
+        "get_workload",
+        "list_workloads_in_namespace",
+        "get_metric_trend",
+        "get_inbound_traffic",
+        "get_outbound_traffic",
+    }.issubset(names)

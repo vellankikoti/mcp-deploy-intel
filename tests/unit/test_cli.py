@@ -44,3 +44,25 @@ def test_list_workloads_help_has_namespace_arg() -> None:
     assert result.exit_code == 0
     collapsed = _plain(result.output)
     assert "namespace" in collapsed
+
+
+def test_get_metric_trend_help_has_promql_and_window() -> None:
+    result = runner.invoke(app, ["get-metric-trend", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "promql" in collapsed
+    assert "window" in collapsed
+
+
+def test_get_inbound_traffic_help_has_target_arg() -> None:
+    result = runner.invoke(app, ["get-inbound-traffic", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "target" in collapsed
+
+
+def test_get_outbound_traffic_help_has_target_arg() -> None:
+    result = runner.invoke(app, ["get-outbound-traffic", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "target" in collapsed

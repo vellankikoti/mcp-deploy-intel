@@ -14,6 +14,12 @@ from deploy_intel.adapters.sqlite import SQLiteAdapter
 from deploy_intel.core.context import DeployContext
 from deploy_intel.reports.json import render_json
 from deploy_intel.reports.markdown import render_markdown
+from deploy_intel.tools.get_inbound_traffic import NEEDS as GET_INBOUND_NEEDS
+from deploy_intel.tools.get_inbound_traffic import get_inbound_traffic as _get_inbound_traffic
+from deploy_intel.tools.get_metric_trend import NEEDS as GET_TREND_NEEDS
+from deploy_intel.tools.get_metric_trend import get_metric_trend as _get_metric_trend
+from deploy_intel.tools.get_outbound_traffic import NEEDS as GET_OUTBOUND_NEEDS
+from deploy_intel.tools.get_outbound_traffic import get_outbound_traffic as _get_outbound_traffic
 from deploy_intel.tools.get_workload import NEEDS as GET_WORKLOAD_NEEDS
 from deploy_intel.tools.get_workload import get_workload as _get_workload
 from deploy_intel.tools.list_workloads_in_namespace import (
@@ -117,6 +123,84 @@ def list_workloads_cmd(
                 ctx.guard(needs=LIST_WORKLOADS_NEEDS), namespace
             )
             sys.stdout.write(_render(result, fmt))
+            return 0
+        finally:
+            await ctx.k8s.close()
+            await ctx.sqlite.close()
+
+    raise typer.Exit(asyncio.run(_go()))
+
+
+@app.command("get-metric-trend")
+def get_metric_trend_cmd(
+    promql: str = typer.Argument(..., help="PromQL expression"),
+    window: str = typer.Option("30d", "--window", "-w", help="Look-back window (e.g. 1h, 7d, 30d)"),
+    prom_url: str | None = typer.Option(None, "--prom-url"),
+    fmt: str = typer.Option("json", "--format", "-f"),
+) -> None:
+    """Fetch a PromQL range query with auto-chosen step."""
+
+    async def _go() -> int:
+        ctx = await _build_ctx(prom_url=prom_url)
+        try:
+            result = await _get_metric_trend(ctx.guard(needs=GET_TREND_NEEDS), promql, window)
+            sys.stdout.write(_render(result, fmt))
+            return 0
+        finally:
+            await ctx.k8s.close()
+            await ctx.sqlite.close()
+
+    raise typer.Exit(asyncio.run(_go()))
+
+
+@app.command("get-inbound-traffic")
+def get_inbound_traffic_cmd(
+    target: str = typer.Argument(..., help="namespace/kind/name"),
+    prom_url: str | None = typer.Option(None, "--prom-url"),
+    fmt: str = typer.Option("json", "--format", "-f"),
+) -> None:
+    """List upstream callers inferred from Prometheus traffic metrics."""
+    try:
+        ns, kind, name = target.split("/")
+    except ValueError as exc:
+        typer.echo(f"error: target must be namespace/kind/name ({exc})", err=True)
+        raise typer.Exit(3) from exc
+
+    async def _go() -> int:
+        ctx = await _build_ctx(prom_url=prom_url)
+        try:
+            result = await _get_inbound_traffic(ctx.guard(needs=GET_INBOUND_NEEDS), ns, kind, name)
+            for edge in result:
+                sys.stdout.write(_render(edge, fmt) + "\n")
+            return 0
+        finally:
+            await ctx.k8s.close()
+            await ctx.sqlite.close()
+
+    raise typer.Exit(asyncio.run(_go()))
+
+
+@app.command("get-outbound-traffic")
+def get_outbound_traffic_cmd(
+    target: str = typer.Argument(..., help="namespace/kind/name"),
+    prom_url: str | None = typer.Option(None, "--prom-url"),
+    fmt: str = typer.Option("json", "--format", "-f"),
+) -> None:
+    """List downstream callees inferred from Prometheus traffic metrics."""
+    try:
+        ns, kind, name = target.split("/")
+    except ValueError as exc:
+        typer.echo(f"error: target must be namespace/kind/name ({exc})", err=True)
+        raise typer.Exit(3) from exc
+
+    async def _go() -> int:
+        ctx = await _build_ctx(prom_url=prom_url)
+        try:
+            result = await _get_outbound_traffic(
+                ctx.guard(needs=GET_OUTBOUND_NEEDS), ns, kind, name
+            )
+            for edge in result:
+                sys.stdout.write(_render(edge, fmt) + "\n")
             return 0
         finally:
             await ctx.k8s.close()
