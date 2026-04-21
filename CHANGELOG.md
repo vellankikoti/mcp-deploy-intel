@@ -3,6 +3,15 @@
 All notable changes to this project will be documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.0] — 2026-04-20
+
+### Added
+- Evaluator: `run_evaluator(ctx, window_s, interval_s, shutdown)` — async scoring loop that picks up deploys older than `window_s` seconds, fetches a post-snapshot, optionally queries Prometheus error rates, and writes `evaluated_at`, `post_snapshot_json`, `prom_error_rate_before/after`, `status`, and `evaluation_notes` back to SQLite.
+- Scoring rules: `ROLLED_BACK` if current generation < recorded revision or workload is gone; `DEGRADED` if Prom error rate doubled above 0.01 threshold or `replicas_ready < replicas_desired`; `UNKNOWN` if no Prom and no replica signal; `SUCCESS` otherwise.
+- CLI subcommand `deploy-intel evaluate [--window-s N] [--interval-s N] [--context CTX] [--kubeconfig PATH] [--prom-url URL] [--db-path PATH]` — registers `SIGINT`/`SIGTERM` handlers and delegates to `run_evaluator`.
+- Integration test `tests/integration/test_evaluator_scores_deploys.py`: applies `pause-app`, records a deploy, back-dates `recorded_at`, runs evaluator with `window_s=3`, and asserts `status=SUCCESS`.
+- Unit tests (4): `test_score_rolled_back_when_generation_went_backwards`, `test_score_degraded_when_prom_error_rate_doubles`, `test_score_success_when_replicas_all_ready`, `test_score_degraded_when_replicas_short`.
+
 ## [0.4.0] — 2026-04-20
 
 ### Added

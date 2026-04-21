@@ -2,7 +2,7 @@
 
 Kubernetes deployment intelligence — typed query tools + AI-synthesised risk briefs. CLI + MCP server.
 
-**Status:** `v0.4.0` — 8 tools live + continuous watcher. Two K8s-only tools + three Prometheus tools + three SQLite deploy-history tools + K8s informer loop. LLM risk-brief tools arrive in `v0.5.0`+; `v1.0.0` adds Helm Deployment mode + cluster matrix CI.
+**Status:** `v0.5.0` — 8 tools live + continuous watcher + outcome evaluator. Two K8s-only tools + three Prometheus tools + three SQLite deploy-history tools + K8s informer loop + async scoring loop (ROLLED_BACK / DEGRADED / SUCCESS / UNKNOWN). LLM risk-brief tools arrive in `v0.6.0`+; `v1.0.0` adds Helm Deployment mode + cluster matrix CI.
 
 ## Install
 
@@ -26,6 +26,10 @@ deploy-intel get-workload default/Deployment/my-api --format md
 # Watch cluster deployments — auto-record every new rollout to SQLite
 deploy-intel watch                               # all namespaces
 deploy-intel watch --namespace prod --namespace staging   # scoped
+
+# Score pending deploys — writes ROLLED_BACK / DEGRADED / SUCCESS / UNKNOWN
+deploy-intel evaluate                            # defaults: window=600s, interval=60s
+deploy-intel evaluate --window-s 300 --interval-s 30 --prom-url http://prometheus:9090
 ```
 
 ## MCP — Claude Desktop / Claude Code
