@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import sys
 from pathlib import Path
-from typing import Optional
 
 import typer
 
@@ -319,9 +319,9 @@ def get_rollback_history_cmd(
 @app.command("watch")
 def watch_cmd(
     namespace: list[str] = typer.Option([], "--namespace", "-n"),
-    context: Optional[str] = typer.Option(None, "--context"),
-    kubeconfig: Optional[str] = typer.Option(None, "--kubeconfig"),
-    db_path: Optional[str] = typer.Option(None, "--db-path"),
+    context: str | None = typer.Option(None, "--context"),
+    kubeconfig: str | None = typer.Option(None, "--kubeconfig"),
+    db_path: str | None = typer.Option(None, "--db-path"),
 ) -> None:
     """Watch cluster deployments; auto-record each new generation."""
     import signal
@@ -333,10 +333,8 @@ def watch_cmd(
         shutdown = asyncio.Event()
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
-            try:
+            with contextlib.suppress(NotImplementedError):
                 loop.add_signal_handler(sig, shutdown.set)
-            except NotImplementedError:
-                pass  # Windows / non-main-thread
         typer.echo(
             f"watch started, PID={__import__('os').getpid()}, namespaces={namespace or 'all'}"
         )

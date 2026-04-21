@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
+from typing import Any
 
+from kubernetes_asyncio import client as k8s_client
 from kubernetes_asyncio.watch import Watch
 
 from deploy_intel.core.context import DeployContext
@@ -23,7 +26,7 @@ async def run_watcher(
     """Watch Deployments + StatefulSets; insert DeployRecord on each new generation."""
     seen: dict[str, int] = {}  # uid -> last-recorded generation
     attempt = 0
-    apps = ctx.k8s._apps  # type: ignore[attr-defined]
+    apps: k8s_client.AppsV1Api = ctx.k8s._apps  # type: ignore[assignment]
 
     while not shutdown.is_set():
         try:
@@ -32,7 +35,7 @@ async def run_watcher(
                     break
                 await _handle_event(ctx, event, seen)
             attempt = 0  # clean stream end — reset backoff
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # broad catch: K8s client raises many types
             delay = _BACKOFF_SEQ[min(attempt, len(_BACKOFF_SEQ) - 1)]
             _LOG.warning("watch stream error (%s); reconnecting in %ds", exc, delay)
             attempt += 1
@@ -44,25 +47,32 @@ async def run_watcher(
                 continue
 
 
-async def _stream_events(apps: object, namespaces: list[str] | None):
+async def _stream_events(
+    apps: k8s_client.AppsV1Api,
+    namespaces: list[str] | None,
+) -> AsyncGenerator[tuple[str, dict[str, Any]], None]:
     """Yield (kind, event_dict) pairs from the K8s watch stream."""
     w = Watch()
     if namespaces:
         for ns in namespaces:
-            async for e in w.stream(apps.list_namespaced_deployment, namespace=ns, timeout_seconds=120):  # type: ignore[union-attr]
+            async for e in w.stream(
+                apps.list_namespaced_deployment, namespace=ns, timeout_seconds=120
+            ):
                 yield ("Deployment", e)
-            async for e in w.stream(apps.list_namespaced_stateful_set, namespace=ns, timeout_seconds=120):  # type: ignore[union-attr]
+            async for e in w.stream(
+                apps.list_namespaced_stateful_set, namespace=ns, timeout_seconds=120
+            ):
                 yield ("StatefulSet", e)
     else:
-        async for e in w.stream(apps.list_deployment_for_all_namespaces, timeout_seconds=120):  # type: ignore[union-attr]
+        async for e in w.stream(apps.list_deployment_for_all_namespaces, timeout_seconds=120):
             yield ("Deployment", e)
-        async for e in w.stream(apps.list_stateful_set_for_all_namespaces, timeout_seconds=120):  # type: ignore[union-attr]
+        async for e in w.stream(apps.list_stateful_set_for_all_namespaces, timeout_seconds=120):
             yield ("StatefulSet", e)
 
 
 async def _handle_event(
     ctx: DeployContext,
-    kind_and_event: tuple[str, dict],
+    kind_and_event: tuple[str, dict[str, Any]],
     seen: dict[str, int],
 ) -> None:
     """Process a single watch event; insert a row if this is a new generation."""
@@ -70,11 +80,13 @@ async def _handle_event(
     etype = e.get("type")
     if etype not in {"ADDED", "MODIFIED"}:
         return
-    obj = e.get("object")
+    obj: Any = e.get("object")
+    if obj is None:
+        return
     meta = obj.metadata
     spec = obj.spec
-    uid = meta.uid
-    gen = meta.generation or 0
+    uid: str = meta.uid
+    gen: int = meta.generation or 0
     last = seen.get(uid)
     if last == gen:
         return  # dedup — already recorded
@@ -82,10 +94,8 @@ async def _handle_event(
     # Only write if this is a true rollout (generation > 0)
     if gen < 1:
         return
-    image = (
-        spec.template.spec.containers[0].image
-        if spec.template.spec.containers
-        else "unknown"
+    image: str = (
+        spec.template.spec.containers[0].image if spec.template.spec.containers else "unknown"
     )
     with tracer().start_as_current_span("watcher.handle_event"):
         # Capture pre_snapshot

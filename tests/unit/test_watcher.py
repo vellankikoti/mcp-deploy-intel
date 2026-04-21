@@ -11,7 +11,6 @@ from deploy_intel.adapters.sqlite import SQLiteAdapter
 from deploy_intel.core.context import DeployContext
 from deploy_intel.watcher import _handle_event, run_watcher
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -31,38 +30,6 @@ def _make_event(uid: str, gen: int, etype: str = "ADDED") -> tuple[str, dict]:
     )
     obj = SimpleNamespace(metadata=meta, spec=spec)
     return ("Deployment", {"type": etype, "object": obj})
-
-
-async def _build_ctx(tmp_path: Path) -> DeployContext:
-    """Build a DeployContext with a real SQLiteAdapter and a mocked K8sAdapter."""
-    k8s = MagicMock()
-    # Stub the async get_workload dependency inside _handle_event
-    from deploy_intel.core.models import WorkloadRef, WorkloadSnapshot
-
-    fake_snap = WorkloadSnapshot(
-        ref=WorkloadRef(kind="Deployment", namespace="test-ns", name="my-app"),
-        uid="uid-1",
-        generation=1,
-        observed_generation=1,
-        replicas_desired=1,
-        replicas_ready=1,
-        replicas_available=1,
-        image="registry.io/app:v1",
-        resources={},
-        labels={},
-        annotations={},
-        recent_events=[],
-    )
-    # _get_wl is called inside _handle_event via ctx.guard(needs={K8S})
-    k8s.read_workload = AsyncMock(return_value=_raw_workload())
-    core_stub = MagicMock()
-    core_stub.list_namespaced_event = AsyncMock(return_value=SimpleNamespace(items=[]))
-    k8s._core = core_stub
-
-    sqlite = SQLiteAdapter(tmp_path / "test.db")
-    await sqlite.connect()
-
-    return DeployContext(k8s=k8s, prom=MagicMock(), llm=MagicMock(), sqlite=sqlite)
 
 
 def _raw_workload():
@@ -85,6 +52,20 @@ def _raw_workload():
         name="my-app",
     )
     return SimpleNamespace(metadata=meta, spec=spec, status=status)
+
+
+async def _build_ctx(tmp_path: Path) -> DeployContext:
+    """Build a DeployContext with a real SQLiteAdapter and a mocked K8sAdapter."""
+    k8s = MagicMock()
+    k8s.read_workload = AsyncMock(return_value=_raw_workload())
+    core_stub = MagicMock()
+    core_stub.list_namespaced_event = AsyncMock(return_value=SimpleNamespace(items=[]))
+    k8s._core = core_stub
+
+    sqlite = SQLiteAdapter(tmp_path / "test.db")
+    await sqlite.connect()
+
+    return DeployContext(k8s=k8s, prom=MagicMock(), llm=MagicMock(), sqlite=sqlite)
 
 
 # ---------------------------------------------------------------------------
@@ -170,8 +151,10 @@ async def test_backoff_respects_shutdown(tmp_path: Path, monkeypatch: pytest.Mon
 
         # Run watcher + shutdown trigger concurrently; watcher must finish within 2s
         task = asyncio.create_task(run_watcher(ctx, None, shutdown))
-        asyncio.create_task(_trigger_shutdown())
+        shutdown_task = asyncio.create_task(_trigger_shutdown())
         await asyncio.wait_for(task, timeout=2.0)
+        # Clean up the trigger task
+        await shutdown_task
 
         # The stream was called at least once (the error path was exercised)
         assert call_count >= 1
