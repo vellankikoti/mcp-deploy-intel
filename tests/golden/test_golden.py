@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import subprocess
 from pathlib import Path
@@ -9,6 +10,30 @@ import pytest
 from tests.golden._runner import KindCluster, apply_manifests, normalise, run_tool_against_cluster
 
 GOLDEN_ROOT = Path("tests/golden")
+
+
+async def _kubectl_rollout(
+    kubeconfig, *, resource: str, namespace: str, deadline: str = "90s"
+) -> None:
+    """Run `kubectl rollout status` in a worker thread so this stays async-safe."""
+
+    def _run() -> None:
+        subprocess.run(
+            [
+                "kubectl",
+                "--kubeconfig",
+                str(kubeconfig),
+                "rollout",
+                "status",
+                resource,
+                "-n",
+                namespace,
+                f"--timeout={deadline}",
+            ],
+            check=True,
+        )
+
+    await asyncio.to_thread(_run)
 
 
 def _discover() -> list[tuple[str, str]]:
@@ -35,9 +60,7 @@ SCENARIOS = _discover()
 
 @pytest.mark.golden
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "tool_name,scenario", SCENARIOS, ids=[f"{t}/{s}" for t, s in SCENARIOS]
-)
+@pytest.mark.parametrize("tool_name,scenario", SCENARIOS, ids=[f"{t}/{s}" for t, s in SCENARIOS])
 async def test_golden_scenario(kind_cluster: KindCluster, tool_name: str, scenario: str) -> None:
     scenario_dir = GOLDEN_ROOT / tool_name / scenario
     apply_manifests(kind_cluster, scenario_dir / "input.yaml")
@@ -47,52 +70,17 @@ async def test_golden_scenario(kind_cluster: KindCluster, tool_name: str, scenar
     # For get_workload: wait for rollout so replicas_ready is stable
     if tool_name == "get_workload" and meta.get("match") != "contains":
         args = meta["args"]
-        subprocess.run(
-            [
-                "kubectl",
-                "--kubeconfig",
-                str(kind_cluster.kubeconfig),
-                "rollout",
-                "status",
-                f"deployment/{args['name']}",
-                "-n",
-                args["namespace"],
-                "--timeout=90s",
-            ],
-            check=True,
+        await _kubectl_rollout(
+            kind_cluster.kubeconfig,
+            resource=f"deployment/{args['name']}",
+            namespace=args["namespace"],
         )
 
     # For list_workloads_in_namespace: wait for all deployments and statefulsets in namespace
     if tool_name == "list_workloads_in_namespace":
         ns = meta["args"]["namespace"]
-        subprocess.run(
-            [
-                "kubectl",
-                "--kubeconfig",
-                str(kind_cluster.kubeconfig),
-                "rollout",
-                "status",
-                "deployment",
-                "-n",
-                ns,
-                "--timeout=90s",
-            ],
-            check=True,
-        )
-        subprocess.run(
-            [
-                "kubectl",
-                "--kubeconfig",
-                str(kind_cluster.kubeconfig),
-                "rollout",
-                "status",
-                "statefulset",
-                "-n",
-                ns,
-                "--timeout=90s",
-            ],
-            check=True,
-        )
+        await _kubectl_rollout(kind_cluster.kubeconfig, resource="deployment", namespace=ns)
+        await _kubectl_rollout(kind_cluster.kubeconfig, resource="statefulset", namespace=ns)
 
     actual = await run_tool_against_cluster(kind_cluster, tool_name, **meta["args"])
 

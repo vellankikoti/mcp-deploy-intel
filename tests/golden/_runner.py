@@ -137,8 +137,8 @@ def normalise(data: dict) -> dict:  # type: ignore[type-arg]
     # Normalise replica set names in event messages (strip pod-template-hash suffix)
     # e.g. "pause-two-79d4db58d9" -> "pause-two-<hash>"
     s = re.sub(
-        r'(replica set \S+)-[a-f0-9]{7,10}( )',
-        r'\1-<hash>\2',
+        r"(replica set \S+)-[a-f0-9]{7,10}( )",
+        r"\1-<hash>\2",
         s,
     )
     return json.loads(s)
