@@ -90,3 +90,11 @@ def test_get_rollback_history_help_has_limit_option() -> None:
     collapsed = _plain(result.output)
     assert "--limit" in collapsed
     assert "target" in collapsed
+
+
+def test_watch_help_has_namespace_and_context_flags() -> None:
+    result = runner.invoke(app, ["watch", "--help"])
+    assert result.exit_code == 0
+    collapsed = _plain(result.output)
+    assert "--namespace" in collapsed or "namespace" in collapsed
+    assert "--context" in collapsed or "context" in collapsed

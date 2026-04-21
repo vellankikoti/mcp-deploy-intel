@@ -4,6 +4,7 @@ import asyncio
 import os
 import sys
 from pathlib import Path
+from typing import Optional
 
 import typer
 
@@ -307,6 +308,40 @@ def get_rollback_history_cmd(
             )
             for rec in results:
                 sys.stdout.write(_render(rec, fmt) + "\n")
+            return 0
+        finally:
+            await ctx.k8s.close()
+            await ctx.sqlite.close()
+
+    raise typer.Exit(asyncio.run(_go()))
+
+
+@app.command("watch")
+def watch_cmd(
+    namespace: list[str] = typer.Option([], "--namespace", "-n"),
+    context: Optional[str] = typer.Option(None, "--context"),
+    kubeconfig: Optional[str] = typer.Option(None, "--kubeconfig"),
+    db_path: Optional[str] = typer.Option(None, "--db-path"),
+) -> None:
+    """Watch cluster deployments; auto-record each new generation."""
+    import signal
+
+    from deploy_intel.watcher import run_watcher
+
+    async def _go() -> int:
+        ctx = await _build_ctx(context=context, kubeconfig=kubeconfig, db_path=db_path)
+        shutdown = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sig, shutdown.set)
+            except NotImplementedError:
+                pass  # Windows / non-main-thread
+        typer.echo(
+            f"watch started, PID={__import__('os').getpid()}, namespaces={namespace or 'all'}"
+        )
+        try:
+            await run_watcher(ctx, namespace or None, shutdown)
             return 0
         finally:
             await ctx.k8s.close()
